@@ -1,0 +1,7 @@
+[package]
+name = "task-queue-worker"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]

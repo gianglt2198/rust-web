@@ -1,0 +1,7 @@
+[package]
+name = "task-queue-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
