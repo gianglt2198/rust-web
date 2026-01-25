@@ -1,53 +1,89 @@
 use uuid::Uuid;
-use chrono::Utc;
-use std::{
-    collections::HashMap, sync::Mutex
-};
-use once_cell::sync::Lazy;
 
 use crate::{
     error::ApiError,
-    models::task::{CreateTaskRequest, Task, TaskStatus},
+    models::{
+        // job::{Job, JobType},
+        query::TaskQuery,
+        task::{CreateTaskRequest, Task, UpdateTaskRequest},
+        PaginatedResponse,
+    },
+    repositories::TaskRepository,
+    // services::queue_service::QueueService,
 };
 
-// In-memory storage
-static TASKS: Lazy<Mutex<HashMap<Uuid, Task>>> = Lazy::new(|| {
-    Mutex::new(HashMap::new())
-});
+#[tracing::instrument(name = "create_task", fields(component = "service"))]
+pub async fn create_task(
+    repo: &dyn TaskRepository,
+    // queue: &QueueService,
+    request: CreateTaskRequest,
+) -> Result<Task, ApiError> {
+    let task = repo.create(request).await?;
 
-pub fn create_task(request: CreateTaskRequest) -> Result<Task, ApiError> {
-    let now = Utc::now();
-    let task = Task {
-        id: Uuid::new_v4(),
-        name: request.name,
-        payload: request.payload,
-        priority: request.priority,
-        status: TaskStatus::Pending,
-        created_at: now,
-        updated_at: now,
-        completed_at: None,
-    };
+    // Enqueue background job
+    // let job = Job::new(
+    //     task.id,
+    //     JobType::ProcessTask,
+    //     serde_json::json!({
+    //         "task_id": task.id,
+    //         "name": task.name,
+    //     }),
+    // );
 
-    let mut tasks = TASKS.lock().unwrap();
-    tasks.insert(task.id, task.clone());
+    // queue.enqueue(job).await.map_err(|e| {
+    //     tracing::error!("Failed to enqueue job: {:?}", e);
+    //     ApiError::InternalError
+    // })?;
 
     Ok(task)
 }
 
-pub fn get_task(id: Uuid) -> Result<Task, ApiError> {
-    let tasks = TASKS.lock().unwrap();
-    tasks.get(&id).cloned().ok_or_else(|| ApiError::NotFound(format!("Task {} not found", id)))
+#[tracing::instrument(name = "get_task", fields(component = "service"))]
+pub async fn get_task(repo: &dyn TaskRepository, id: Uuid) -> Result<Task, ApiError> {
+    repo.find_by_id(id)
+        .await?
+        .ok_or_else(|| ApiError::NotFound(format!("Task {} not found", id)))
 }
 
-pub fn delete_task(id: Uuid) -> Result<(), ApiError> {
-    let mut tasks = TASKS.lock().unwrap();
-    tasks.remove(&id);
+#[tracing::instrument(name = "delete_task", fields(component = "service"))]
+pub async fn delete_task(repo: &dyn TaskRepository, id: Uuid) -> Result<(), ApiError> {
+    let deleted = repo.delete(id).await?;
+    if !deleted {
+        return Err(ApiError::NotFound(format!("Task {} not found", id)));
+    }
     Ok(())
 }
 
+// pub async fn list_task(repo: &dyn TaskRepository) -> Result<Vec<Task>, ApiError> {
+//     repo.find_all().await
+// }
 
-pub fn list_task() -> Result<Vec<Task>, ApiError> {
-    let tasks = TASKS.lock().unwrap();
-    let ts = tasks.values().cloned().collect();
-    Ok(ts)
+#[tracing::instrument(name = "query_tasks", fields(component = "service"))]
+pub async fn query_tasks(
+    repo: &dyn TaskRepository,
+    query: TaskQuery,
+) -> Result<PaginatedResponse<Task>, ApiError> {
+    repo.find_with_query(query).await
+}
+
+#[tracing::instrument(name = "update_task", fields(component = "service"))]
+pub async fn update_task(
+    repo: &dyn TaskRepository,
+    id: Uuid,
+    update: UpdateTaskRequest,
+) -> Result<Task, ApiError> {
+    let mut task = repo
+        .find_by_id(id)
+        .await?
+        .ok_or_else(|| ApiError::NotFound(format!("Task {} not found", id)))?;
+
+    // Update fields
+    if let Some(status) = update.status {
+        task.status = status;
+    }
+    if let Some(priority) = update.priority {
+        task.priority = priority;
+    }
+    // Save to database
+    repo.update(task).await
 }

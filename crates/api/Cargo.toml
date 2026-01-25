@@ -13,11 +13,20 @@ once_cell.workspace = true
 
 serde.workspace = true
 serde_json.workspace = true
+serde_cbor.workspace = true
 
 dotenvy.workspace = true
 
 tracing.workspace = true
+tracing-opentelemetry.workspace = true
 tracing-subscriber.workspace = true
+opentelemetry.workspace = true
+opentelemetry_sdk.workspace = true
+opentelemetry-http.workspace = true
+opentelemetry-otlp.workspace = true
+opentelemetry-stdout = { workspace = true, features = ["trace", "logs"] }
+opentelemetry-semantic-conventions.workspace = true
+opentelemetry-appender-tracing.workspace = true
 
 anyhow.workspace = true
 thiserror.workspace = true
@@ -25,3 +34,10 @@ thiserror.workspace = true
 validator.workspace = true
 uuid.workspace = true
 chrono.workspace = true
+
+sqlx.workspace = true
+async-trait.workspace = true
+
+redis.workspace = true
+deadpool-redis.workspace = true
+
